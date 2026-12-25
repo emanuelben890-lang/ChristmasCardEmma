@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Merry Christmas</title>
+<meta name="description" content="Someone made you a Christmas card. Tap to open it.">
+<meta property="og:title" content="Merry Christmas">
+<meta property="og:description" content="Someone made you a Christmas card. Tap to open it.">
+<meta property="og:type" content="website">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#04060d">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Caveat:wght@500;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#04060d;--panel:#14161d;--ink:#e9ebf2;--dim:#8b90a3;--gold:#ffd65c;--mono:"IBM Plex Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--mono);display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr);overflow:hidden}
+button{font:inherit;font-size:14px;color:var(--ink);background:#20242f;border:0;border-radius:8px;min-height:44px;padding:0 12px;white-space:nowrap;flex:none;cursor:pointer}
+button:hover{background:#2c3240}
+:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+</style></head><body>
+<style>
+#sky{position:relative}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+nav{display:flex;align-items:center;gap:8px;padding:8px 16px}
+h1{font-size:18px;line-height:1.15;font-weight:600;margin:0 auto 0 0;color:var(--gold)}
+</style>
+<main id="sky"><canvas id="cv" tabindex="0" role="img" aria-label="A Christmas tree made of text characters, turning in the snow. Drag or use the left and right arrow keys to spin it."></canvas><button id="gift" hidden aria-label="Click me: open the present"><span>Click me</span></button></main>
+<nav><h1>Merry Christmas</h1><button id="music" aria-pressed="false">Play music</button></nav>
+<style>
+#gift{position:absolute;transform:translateX(-50%);background:none;padding:0;display:flex;justify-content:center;align-items:flex-start;border-radius:10px}
+#gift[hidden]{display:none}
+#gift span{position:relative;background:#fff;color:#a3122c;font-weight:600;font-size:15px;line-height:1;padding:10px 12px;border-radius:8px;animation:nudge 1.4s ease-in-out infinite}
+#gift span::after{content:"";position:absolute;left:50%;top:100%;border:7px solid transparent;border-top-color:#fff;transform:translateX(-50%)}
+@keyframes nudge{50%{transform:translateY(-6px)}}
+dialog{border:0;padding:0;margin:auto;width:min(480px,calc(100% - 32px));max-height:calc(100% - 48px);overflow:auto;background:#fffaf0;color:#2b2320;border-radius:6px;border-top:10px solid #c11f38}
+dialog[open]{animation:rise .6s cubic-bezier(.2,.9,.3,1.1)}
+dialog::backdrop{background:#04060dcc}
+@keyframes rise{from{transform:translateY(60%) scale(.3);opacity:0}}
+#letter{outline:0;padding:28px 28px 8px;font:500 25px/1.4 Caveat,"Segoe Print","Bradley Hand",cursive;white-space:pre-line;overflow-wrap:anywhere}
+dialog button{display:block;margin:12px 28px 24px auto;background:#c11f38;color:#fff}
+dialog button:hover{background:#a3122c}
+dialog :focus-visible{outline-color:#2b2320;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<dialog id="card" aria-label="A letter for you">
+<div id="letter" tabindex="-1" autofocus>Merry Christmas Emma,
+
+I wish you all the best and hope you have an amazing time on the boat. I was talking with Santa and we found it a little hard to give you a present this year. He said some shit about how he can't hit a moving target. I think he is just getting old.
+
+But I hope this little card is enough to just let you know I am thinking of you today, not gonna get all sappy with you as I am sure you had enough of that, but I will also save your present for April.
+
+So many incredible things have happened since keeping you alive on that toilet that festive night in Phuket and I loved every journey that has happened with you.
+
+Hope you're doing ok today and you have good people around you. Merry Christmas beautiful and wishing you a happy new year</div>
+<button id="shut">Close letter</button>
+</dialog>
+<script>
+{
+const $ = id => document.getElementById(id);
+const {sin, cos, sqrt, floor, min, max, PI, random} = Math;
+const pick = s => s[floor(random() * s.length)];
+const clamp = x => max(0, min(1, x));
+
+// Colours: index = "ink" number used by every point
+const INK = [[74,222,128],[214,130,66],[255,206,84],[240,50,72],[255,190,60],[206,220,245],
+  [255,240,205],[255,255,255],[150,158,185],[255,95,110],[90,190,255],[110,240,150]];
+const GREEN=0, BARK=1, GOLD=2, WARM=6, WHITE=7, STAR=8;
+const LAMPS = [9, 10, 11, 2];  // red, blue, green, gold
+let tree = [];
+
+function radius(q) {
+  // six tiers of branches, tip to skirt
+  return 1.6 + 18.5 * q + 1.9 * ((q * 6) % 1);
+}
+
+function add(kind, ink, char, q, a, r, born) {
+  const y = 50 - q * 42;
+  tree.push({kind, ink, char, y, a, r, born});
+}
+
+function trunk() {
+  for (let i = 0; i < 3200; i++) {
+    const y = random() * 46;
+    const a = random() * 2 * PI;
+    add('bark', BARK, pick('HHH|'),
+      (50 - y) / 42, a, 2.5 - y / 24, y / 30);
+  }
+}
+
+function needles() {
+  for (let i = 0; i < 17000; i++) {
+    const q = sqrt(random());
+    const r = radius(q) * (.88 + .16 * random());
+    add('pine', GREEN, pick('xxvvWVX%&*'),
+      q, random() * 2 * PI, r,
+      1.6 + (1 - q) * 4 + random() * .5);
+  }
+}
+
+function garland() {
+  for (let i = 0; i < 3400; i++) {
+    const s = i / 3400;
+    const q = 1 - .93 * s;
+    add('rope', GOLD, pick('~+=-+o*'),
+      q + random() * .022, s * 11 * PI,
+      radius(q) + 1, 6.2 + s * 3);
+  }
+}
+
+function baubles() {
+  for (let i = 0; i < 38; i++) {
+    const q = .14 + .84 * sqrt(i / 38);
+    const ink = [3, 4, 3, 5][i % 4];
+    for (let j = 0; j < 60; j++) {
+      const u = random() * 2 * PI;
+      const d = 1.5 * sqrt(random());
+      const r = radius(q) + 1.6;
+      add('glass', ink, sin(u) < 0 ? '@' : 'O',
+        q + sin(u) * d / 42,
+        i * 2.4 + cos(u) * d / r, r,
+        9 + i * .06);
+    }
+  }
+}
+
+function bulbs() {
+  for (let i = 0; i < 170; i++) {
+    const q = .05 + .95 * sqrt(random());
+    add('bulb', i, '@', q, random() * 2 * PI,
+      radius(q) + 1.4, 11 + random() * 2);
+  }
+}
+
+function twinkle(t, i) {
+  const wave = .5 + .5 * sin(t * 2.4 + i * 1.7);
+  return .12 + .88 * wave ** 2;
+}
+
+function project(p, spin) {
+  const a = p.a + spin;
+  const z = cos(a) * p.r;
+  return {x: sin(a) * p.r, y: p.y - z * .12, z};
+}
+
+function star(x, y) {
+  // inside a five-pointed star?
+  const a = Math.atan2(x, y);
+  const k = 2 * PI / 5;
+  const f = Math.abs(((a + 9 * k) % k) - k / 2);
+  const edge = 2.2 + 3 * (f * 2 / k) ** 1.2;
+  return Math.hypot(x, y) < edge;
+}
+
+const cv = $('cv'), g = cv.getContext('2d');
+const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const LAND = 15;  // seconds until the present drops in
+let opened = -1;   // when the present was opened
+let W, H, cw, ch, cols, rows, cx, ground, N, chr, ink, lev, dep, atlas, ag, slots, used, sw, sh, glows = [];
+let flakes = [], floorCh = [];
+let t = still ? 99 : 0, spin = 0, vel = .35, drag = null;
+
+function size() {
+  const d = min(devicePixelRatio || 1, 3), b = cv.getBoundingClientRect();
+  if (!b.width || !b.height) return;
+  W = cv.width = Math.round(b.width * d); H = cv.height = Math.round(b.height * d);
+  ch = max(4, min(H / 65, W / 46)); cw = ch * .64;
+  cols = Math.ceil(W / cw); rows = Math.ceil(H / ch); N = cols * rows;
+  cx = W / cw / 2; ground = floor(rows - 1 - max(3, (rows - 64) / 2));
+  chr = new Array(N); ink = new Uint8Array(N); lev = new Uint8Array(N); dep = new Float32Array(N);
+  sw = Math.ceil(cw) + 2; sh = Math.ceil(ch) + 2;
+  atlas = document.createElement('canvas'); atlas.width = 2048;
+  atlas.height = min(4096, Math.ceil(2600 / floor(2048 / sw)) * sh);
+  ag = atlas.getContext('2d'); ag.font = `600 ${ch * .98}px "IBM Plex Mono",Menlo,monospace`;
+  ag.textAlign = 'center'; ag.textBaseline = 'middle'; slots = new Map(); used = 0;
+  flakes = Array.from({length: floor(N / 26)}, () => ({x: random() * cols, y: random() * rows, d: random(), w: random() * 7}));
+  floorCh = Array.from({length: N}, () => pick('....--  '));
+  placeGift();
+  glows = INK.map(c => {
+    const s = document.createElement('canvas'); s.width = s.height = 64;
+    const x = s.getContext('2d'), r = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    r.addColorStop(0, `rgba(${c},.6)`); r.addColorStop(.35, `rgba(${c},.2)`); r.addColorStop(1, `rgba(${c},0)`);
+    x.fillStyle = r; x.fillRect(0, 0, 64, 64); return s;
+  });
+}
+
+function put(c, r, char, i, l, z) {
+  if (c < 0 || r < 0 || c >= cols || r >= rows) return;
+  const k = r * cols + c;
+  if (z < dep[k]) return;
+  dep[k] = z; chr[k] = char; ink[k] = i; lev[k] = 1 + floor(clamp(l) * 9);
+}
+
+function stamp(char, i, l, x, y) {
+  const key = char + i + '_' + l;
+  let n = slots.get(key);
+  if (n === undefined) {
+    n = used++; slots.set(key, n);
+    const per = floor(2048 / sw), a = n % per * sw, b = floor(n / per) * sh;
+    ag.fillStyle = `rgb(${INK[i].map(v => floor(v * l / 10))})`;
+    ag.fillText(char, a + sw / 2, b + sh / 2);
+  }
+  const per = floor(2048 / sw);
+  g.drawImage(atlas, n % per * sw, floor(n / per) * sh, sw, sh, Math.round(x - 1), Math.round(y - 1), sw, sh);
+}
+
+function draw() {
+  if (!W) return;
+  g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+  g.fillStyle = '#04060d'; g.fillRect(0, 0, W, H);
+  dep.fill(-1e9); chr.fill('');
+  // snowy ground, then falling snow
+  const top = max(0, ground - 27);
+  for (let r = top; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const f = floorCh[r * cols + c];
+    if (f !== ' ' && (r > top + 7 || f === '.')) put(c, r, f, STAR, .16 + .3 * (r - top) / (rows - top), -900);
+  }
+  for (const f of flakes) put(floor(f.x + sin(t * .7 + f.w) * 1.5), floor(f.y), f.d > .72 ? '*' : f.d > .45 ? '+' : '.', f.d > .72 ? WHITE : STAR, .35 + f.d * .65, -800);
+  // the tree
+  const halo = [], lampInk = LAMPS;
+  for (let i = 0; i < tree.length; i++) {
+    const p = tree[i], age = t - p.born;
+    if (age < 0) continue;
+    const {x, y, z} = project(p, spin), c = floor(cx + x / .64), r = floor(ground - y);
+    if (p.kind === 'bulb') {
+      const w = twinkle(t, p.ink), k = lampInk[p.ink % lampInk.length];
+      put(c, r, w > .4 ? '@' : w > .2 ? '*' : '+', k, .45 + w * .6, z + 1.5);
+      if (z > -2) halo.push([c, r, k, w * .85, 6]);
+      continue;
+    }
+    const lit = clamp(.62 + .4 * z / p.r - .22 * x / p.r);
+    if (age < .3) { put(c, r, '#', WHITE, 1, z + .5); continue; }
+    if (p.kind === 'pine') put(c, r, p.char, GREEN, .12 + lit * (.5 + (i % 7) * .065), z);
+    else if (p.kind === 'bark') put(c, r, p.char, BARK, .4 + lit * .6, z);
+    else if (p.kind === 'rope') { put(c, r, p.char, GOLD, .4 + lit * .65, z + .6); if (i % 34 === 0 && z > 0) halo.push([c, r, GOLD, .22, 5]); }
+    else { put(c, r, p.char, p.ink, .45 + lit * .6, z + 1.2); if (i % 60 === 0 && z > 0) halo.push([c, r, p.ink, .45, 5]); }
+  }
+  // the star arrives last
+  const s = clamp((t - 13) / .8);
+  if (s > 0) {
+    for (let r = -6; r <= 6; r++) for (let c = -9; c <= 9; c++) {
+      if (!star(c * .64 / s, -r / s)) continue;
+      const d = Math.hypot(c * .64, r);
+      put(floor(cx) + c, ground - 53 + r, d < 1.7 ? '@' : d < 3.1 ? '#' : '*', s < 1 ? WHITE : GOLD, 1, 500);
+    }
+    halo.push([floor(cx), ground - 53, GOLD, s * (.75 + .2 * sin(t * 2)), 17]);
+  }
+  present(halo);
+  for (let k = 0; k < N; k++) if (chr[k]) stamp(chr[k], ink[k], lev[k], k % cols * cw, floor(k / cols) * ch);
+  g.globalCompositeOperation = 'lighter';
+  for (const [c, r, i, a, d] of halo) {
+    // skip lamps hidden behind branches
+    const k = r * cols + c;
+    if (r < 0 || r >= rows || c < 0 || c >= cols || (d < 14 && ink[k] !== i)) continue;
+    g.globalAlpha = clamp(a); const w = d * ch;
+    g.drawImage(glows[i], (c + .5) * cw - w / 2, (r + .5) * ch - w / 2, w, w);
+  }
+}
+
+// ---- the present: 17 x 9 characters, lid is the top four rows ----
+const BOX = ['    o@@o o@@o    ', '     o@@@@@o     ', '#######@@@#######', '#######@@@#######',
+  ' XXXXXX@@@XXXXXX ', ' XXXXXX@@@XXXXXX ', ' @@@@@@@@@@@@@@@ ', ' XXXXXX@@@XXXXXX ', ' XXXXXX@@@XXXXXX '];
+function present(halo) {
+  const k = clamp((t - LAND) / .7);
+  if (!k) return;
+  const drop = floor((1 - k * k) * -(ground + 4)), age = opened < 0 ? 0 : t - opened;
+  const lift = still && opened >= 0 ? 4 : floor(min(5, age * 14));
+  const c0 = floor(cx) + 6, r0 = ground - 6 + drop;
+  BOX.forEach((row, r) => [...row].forEach((ch, c) => {
+    if (ch !== ' ') put(c0 + c, r0 + r - (r < 4 ? lift : 0), ch, ch === '@' || ch === 'o' ? GOLD : 3, r < 4 ? 1 : .85, 600);
+  }));
+  halo.push([c0 + 8, r0 + 6, GOLD, .35, 14]);
+  if (opened >= 0) {
+    halo.push([c0 + 8, r0 + 2, GOLD, .9, 17]);
+    if (age < 1.6) for (let i = 0; i < 60; i++) {
+      const a = i * 2.4, v = 8 + i % 7 * 3;
+      put(floor(c0 + 8 + sin(a) * v * age * 1.4), floor(r0 + 2 - (v + 6) * age + 14 * age * age), pick('*+o'), [GOLD, 3, WHITE][i % 3], 1.2 - age * .6, 700);
+    }
+  }
+}
+function placeGift() {
+  const b = $('gift'), d = W / $('sky').clientWidth;
+  b.style.left = (floor(cx) + 14.5) * cw / d + 'px';
+  b.style.width = max(96, 17 * cw / d) + 'px';
+  b.style.top = (ground - 6) * ch / d - 46 + 'px';
+  b.style.height = 9 * ch / d + 46 + 'px';
+}
+function openGift() {
+  if (opened >= 0 && t - opened < .8 && !still) return;
+  opened = t; $('gift').hidden = true;
+  if (still) { draw(); $('card').showModal(); }
+  else setTimeout(() => { if (opened >= 0) $('card').showModal(); }, 800);
+}
+
+function plant() {
+  tree = []; trunk(); needles(); garland(); baubles(); bulbs();
+  opened = -1; $('gift').hidden = !still;
+}
+
+let last = 0;
+function tick(now) {
+  requestAnimationFrame(tick);
+  if (now - last < 30) return;
+  const dt = min(.06, (now - last) / 1000); last = now; t += dt;
+  if (!drag) { vel += (.35 - vel) * dt * 1.2; spin += vel * dt; }
+  for (const f of flakes) { f.y += dt * (2 + f.d * 5); if (f.y >= rows) { f.y = 0; f.x = random() * cols; } }
+  if (opened < 0 && t > LAND + .8) $('gift').hidden = false;
+  draw();
+}
+
+cv.addEventListener('pointerdown', e => { drag = {x: e.clientX, at: e.timeStamp}; vel = 0; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const d = (e.clientX - drag.x) * .012, dt = max(8, e.timeStamp - drag.at) / 1000;
+  spin += d; vel = max(-9, min(9, d / dt)); drag = {x: e.clientX, at: e.timeStamp};
+  if (still) draw();
+});
+for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, () => { drag = null; });
+cv.addEventListener('keydown', e => {
+  const d = {ArrowLeft: -1, ArrowRight: 1}[e.key]; if (!d) return;
+  e.preventDefault(); if (still) { spin += d * .2; draw(); } else vel = d * 3;
+});
+$('gift').onclick = openGift;
+$('shut').onclick = () => $('card').close();
+$('card').addEventListener('close', () => { opened = -1; $('gift').hidden = false; if (still) draw(); });
+// ---- music box: two traditional carols ----
+const JINGLE = 'E5 1 E5 1 E5 2 E5 1 E5 1 E5 2 E5 1 G5 1 C5 1.5 D5 .5 E5 4 F5 1 F5 1 F5 1.5 F5 .5 F5 1 E5 1 E5 1 E5 .5 E5 .5 ';
+const SONGS = [
+  {beat: .3, bar: 4, bells: true,
+    tune: JINGLE + 'E5 1 D5 1 D5 1 E5 1 D5 2 G5 2 ' + JINGLE + 'G5 1 G5 1 F5 1 D5 1 C5 4',
+    chords: 'CCCCFCGGCCCCFCGC'},
+  {beat: .52, bar: 3,
+    tune: 'G4 1.5 A4 .5 G4 1 E4 3 G4 1.5 A4 .5 G4 1 E4 3 D5 2 D5 1 B4 3 C5 2 C5 1 G4 3 ' +
+      'A4 2 A4 1 C5 1.5 B4 .5 A4 1 G4 1.5 A4 .5 G4 1 E4 3 A4 2 A4 1 C5 1.5 B4 .5 A4 1 G4 1.5 A4 .5 G4 1 E4 3 ' +
+      'D5 2 D5 1 F5 1.5 D5 .5 B4 1 C5 3 E5 3 C5 1 G4 1 E4 1 G4 1.5 F4 .5 D4 1 C4 3 C4 3',
+    chords: 'CCCCGGCCFFCCFFCCGGCCCGCC'}];
+const CHORD = {C: [48, 55, 60, 64], F: [41, 53, 57, 60], G: [43, 55, 59, 62]};
+const midi = n => 12 * (+n[1] + 1) + {C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11}[n[0]];
+const score = [];let songLen = 0;
+for (const s of SONGS) for (let pass = 0; pass < 2; pass++) {
+  const w = s.tune.trim().split(/\s+/); let b = 0;
+  for (let i = 0; i < w.length; i += 2) { score.push([songLen + b * s.beat, midi(w[i]) + 12, .2, 1.6]); b += +w[i + 1]; }
+  [...s.chords].forEach((c, i) => { for (let k = 0; k < s.bar; k++) {
+    const at = songLen + (i * s.bar + k) * s.beat;
+    score.push([at, CHORD[c][k] + 12, k ? .06 : .1, 1.3]);
+    if (s.bells) score.push([at, 0, k % 2 ? .02 : .035, .09]);
+  } });
+  songLen += b * s.beat + 1;
+}
+score.sort((a, b) => a[0] - b[0]);
+let ac = null, out, hiss, playing = false, next = 0, start = 0;
+function ring(at, note, vol, len) {
+  const parts = note ? [[1, 1], [2, .25], [4.07, .12]] : [[0, 1]];
+  for (const [mult, v] of parts) {
+    const e = ac.createGain(), o = note ? ac.createOscillator() : ac.createBufferSource(), d = len / (1 + mult * .25);
+    if (note) o.frequency.value = 440 * 2 ** ((note - 69) / 12) * mult; else o.buffer = hiss;
+    e.gain.setValueAtTime(.0001, at); e.gain.exponentialRampToValueAtTime(vol * v, at + .006);
+    e.gain.exponentialRampToValueAtTime(.0001, at + d);
+    if (note) o.connect(e);
+    else { const f = ac.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 7000; o.connect(f).connect(e); }
+    e.connect(out); o.start(at); o.stop(at + d + .02);
+  }
+}
+function queue() {
+  if (!playing || ac.state !== 'running') return;
+  while (start + score[next][0] < ac.currentTime + .4) {
+    const [s, n, v, l] = score[next];
+    if (start + s >= ac.currentTime) ring(start + s, n, v, l);
+    if (++next === score.length) { next = 0; start += songLen + 1; }
+  }
+}
+function setMusic(on) {
+  try {
+    if (on && !ac) {
+      if (navigator.audioSession) navigator.audioSession.type = 'playback';
+      ac = new (self.AudioContext || self.webkitAudioContext)();
+      out = ac.createGain(); out.gain.value = 1.8; out.connect(ac.destination);
+      const echo = ac.createDelay(), back = ac.createGain();
+      echo.delayTime.value = .23; back.gain.value = .28;
+      out.connect(echo); echo.connect(back); back.connect(echo); back.connect(ac.destination);
+      hiss = ac.createBuffer(1, floor(ac.sampleRate / 8), ac.sampleRate);
+      const h = hiss.getChannelData(0); for (let i = 0; i < h.length; i++) h[i] = random() * 2 - 1;
+      start = ac.currentTime + .15; setInterval(queue, 100);
+    }
+    playing = on;
+    if (ac) (on ? ac.resume() : ac.suspend()).catch(() => {});
+  } catch (e) { playing = false; }
+  $('music').textContent = playing ? 'Stop music' : 'Play music';
+  $('music').setAttribute('aria-pressed', playing);
+}
+// phones only allow sound after a tap, so the first tap anywhere starts it
+let touched = false;
+cv.addEventListener('click', () => {});  // lets iPhone Safari report taps on the tree
+document.addEventListener('click', e => {
+  if (e.target.id === 'music') setMusic(!playing); else if (!touched) setMusic(true);
+  touched = true;
+});
+document.addEventListener('visibilitychange', () => {
+  if (ac && playing) (document.hidden ? ac.suspend() : ac.resume()).catch(() => {});
+});
+const ro = new ResizeObserver(() => { size(); draw(); });
+plant(); size(); ro.observe($('sky'));
+document.fonts?.load('600 12px "IBM Plex Mono"').then(() => { size(); draw(); }, () => {});
+if (still) draw(); else requestAnimationFrame(tick);
+}
+</script></body></html>
